@@ -1,12 +1,12 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { API_BASE_URL } from '../../lib/api';
+import { API_BASE_URL } from '@/lib/api';
 import { useState, useEffect } from 'react';
-import NavbarAdmin from '../components/navbar-admin';
-import Popup from '../components/popup';
-import { useAuth } from '../components/AuthContext';
-import { useModeratorClassList } from '../components/useModeratorClassList';
-import type { ResumePdfWithCandidate } from '../../types';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import Popup from '@/app/components/popup';
+import { useAuth } from '@/app/components/AuthContext';
+import { useModeratorClassList } from '@/app/components/useModeratorClassList';
+import type { ResumePdfWithCandidate } from '@/types';
 
 interface Job {
   id: number;
@@ -236,12 +236,18 @@ const Upload = () => {
 
       const { filePath } = await response.json();
 
-      await fetch(`${API_BASE_URL}/jobs`, {
+      const dbResponse = await fetch(`${API_BASE_URL}/jobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: jobTitle, filePath, class_id: selectedClass }),
         credentials: 'include',
       });
+
+      if (!dbResponse.ok) {
+        const { error }: { error?: string } = await dbResponse.json().catch(() => ({}));
+        setPopup({ headline: 'Error', message: error || 'Failed to upload job description' });
+        return;
+      }
 
       fetchJobs();
       setJobTitle('');

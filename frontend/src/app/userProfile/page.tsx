@@ -1,13 +1,13 @@
 'use client';
-import Navbar from '../components/navbar';
-import NavbarAdmin from '../components/navbar-admin';
-import { useAuth } from '../components/AuthContext';
-import { PageLoader } from '../components/spinner';
-import { useLogout } from '../components/useLogout';
+import Navbar from '@/app/components/navbar';
+import NavbarAdmin from '@/app/components/navbar-admin';
+import { useAuth } from '@/app/components/AuthContext';
+import { PageLoader } from '@/app/components/spinner';
+import { useLogout } from '@/hooks/useLogout';
 
 export default function UserProfile() {
   const { user: authUser, loading: userloading } = useAuth();
-  const handleLogout = useLogout();
+  const { logout, loggingOut, failed: logoutFailed } = useLogout();
 
   if (userloading) {
     return <PageLoader />;
@@ -48,11 +48,17 @@ export default function UserProfile() {
           )}
 
           <button
-            onClick={handleLogout}
-            className="mt-6 px-6 py-3 bg-red-600 hover:bg-red-700 transition-all duration-300 rounded-lg shadow-md text-white font-semibold text-lg w-full border border-black"
+            onClick={logout}
+            disabled={loggingOut}
+            className="mt-6 px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-400 transition-all duration-300 rounded-lg shadow-md text-white font-semibold text-lg w-full border border-black"
           >
-            Logout
+            {loggingOut ? 'Logging out…' : 'Logout'}
           </button>
+          {logoutFailed && (
+            <p role="alert" className="mt-2 text-center text-sm text-neu-red">
+              Could not log out. Try again.
+            </p>
+          )}
         </div>
       </div>
     </div>
