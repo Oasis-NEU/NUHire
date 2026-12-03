@@ -141,6 +141,15 @@ against real tables, because the race only exists with a real database.
   moves a write adds its case there and lists the file in `AREAS` in
   `run.mjs`.
 
+`node .local/tests/races/resumeVoteDeadlock.mjs [old|new|both] [rounds]`
+checks `POST /resume/vote` for deadlocks rather than lost writes (OAS-403). It
+plays a whole class's resume review straight against MySQL, 8 groups of 4 all
+voting at once, with the vote write from before the fix (`old`) and the
+compiled one the API runs now (`new`), and counts `ER_LOCK_DEADLOCK`. `old`
+deadlocks on roughly a third to a half of the votes, which is the control;
+`new` must show none, and the script exits non-zero if it does. Build `api/`
+first, as `npm run races` does.
+
 Every case writes under class ids 990000 to 990999, which no real or seeded
 class uses, and the script deletes those rows before and after it runs. A case
 on a table with a foreign key creates the rows it needs in `setup`, in that

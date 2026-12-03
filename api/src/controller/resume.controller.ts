@@ -1,12 +1,33 @@
 import { Response } from 'express';
 import { AuthRequest } from '../models/AuthRequest';
-import { Pool } from 'mysql2';
+import { Pool, RowDataPacket } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
 import fs from 'fs';
 import path from 'path';
 import { extractPdfText } from '../config/pdfText';
 import { queueScreens, Screens } from '../config/screeningQueue';
 import { dbErrorStatus } from '../config/database';
+
+// What a vote needs before it writes, in one round trip: the student's previous
+// vote, which voteUpdated carries, and the group's shortlist flag for the
+// resume. `checked` is kept on every vote row, so a new row starts with the
+// group's current value: at the column default of 0 a teammate voting after
+// the shortlist would un-tick the resume (CU-3).
+//
+// The flag is read here, not inside the INSERT. As `INSERT ... SELECT` the read
+// took shared gap locks on the group's rows, and two teammates' first votes on
+// one resume each waited on the other's lock: ER_LOCK_DEADLOCK under load
+// (OAS-403). A plain SELECT takes no locks.
+export const VOTE_READ_SQL = `SELECT
+    (SELECT vote FROM Resume
+      WHERE student_id = ? AND group_id = ? AND class = ? AND resume_number = ?) AS oldVote,
+    (SELECT COALESCE(MAX(checked), 0) FROM Resume
+      WHERE group_id = ? AND class = ? AND resume_number = ?) AS checked`;
+
+// A re-vote leaves its row's flag alone; only the `check` event moves it.
+export const VOTE_UPSERT_SQL = `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote, checked)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
+  ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote)`;
 
 export class ResumeController {
   constructor(
@@ -46,7 +67,7 @@ export class ResumeController {
     });
   };
 
-  submitVote = (req: AuthRequest, res: Response): void => {
+  submitVote = async (req: AuthRequest, res: Response): Promise<void> => {
     const { student_id, group_id, class: classId, timespent, resume_number, vote } = req.body;
 
     if (
@@ -64,55 +85,43 @@ export class ResumeController {
       return;
     }
 
-    // Read the old vote first, because voteUpdated carries it.
-    this.db.query(
-      'SELECT vote FROM Resume WHERE student_id = ? AND resume_number = ? AND group_id = ? AND class = ?',
-      [student_id, resume_number, group_id, classId],
-      (err, results: any[]) => {
-        const oldVote = results && results.length > 0 ? results[0].vote : 'unanswered';
+    const db = this.db.promise();
+    let oldVote: string;
+    try {
+      const [rows] = await db.query<RowDataPacket[]>(VOTE_READ_SQL, [
+        student_id,
+        group_id,
+        classId,
+        resume_number,
+        group_id,
+        classId,
+        resume_number,
+      ]);
+      oldVote = rows[0]?.oldVote ?? 'unanswered';
+      await db.query(VOTE_UPSERT_SQL, [
+        student_id,
+        group_id,
+        classId,
+        timespent,
+        resume_number,
+        vote,
+        Number(rows[0]?.checked ?? 0),
+      ]);
+    } catch (err) {
+      console.error('Error saving vote:', err);
+      res.status(500).json({ error: 'Database error' });
+      return;
+    }
 
-        // `checked` is the group's shortlist flag, kept on every vote row. A new
-        // row takes the group's current value in the same statement, because at
-        // the column default of 0 a teammate voting after the shortlist would
-        // un-tick the resume for the whole group. A re-vote leaves its flag alone.
-        const query = `INSERT INTO Resume (student_id, group_id, class, timespent, resume_number, vote, checked)
-          SELECT ?, ?, ?, ?, ?, ?, COALESCE(MAX(checked), 0)
-          FROM Resume WHERE group_id = ? AND class = ? AND resume_number = ?
-          ON DUPLICATE KEY UPDATE timespent = VALUES(timespent), vote = VALUES(vote);`;
+    const roomId = `group_${group_id}_class_${classId}`;
+    this.io.to(roomId).emit('voteUpdated', {
+      resume_number,
+      oldVote,
+      newVote: vote,
+      student_id,
+    });
 
-        this.db.query(
-          query,
-          [
-            student_id,
-            group_id,
-            classId,
-            timespent,
-            resume_number,
-            vote,
-            group_id,
-            classId,
-            resume_number,
-          ],
-          (err) => {
-            if (err) {
-              console.error('Error saving vote:', err);
-              res.status(500).json({ error: 'Database error' });
-              return;
-            }
-
-            const roomId = `group_${group_id}_class_${classId}`;
-            this.io.to(roomId).emit('voteUpdated', {
-              resume_number,
-              oldVote,
-              newVote: vote,
-              student_id,
-            });
-
-            res.status(200).json({ message: 'Resume review updated successfully' });
-          }
-        );
-      }
-    );
+    res.status(200).json({ message: 'Resume review updated successfully' });
   };
 
   getResumesByStudent = (req: AuthRequest, res: Response): void => {
