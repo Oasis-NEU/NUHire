@@ -43,6 +43,18 @@ start.** Those break in ways you won't see until a full class is on it.
 
 ## In progress
 
+### The login after a failed Log out ends the old Keycloak session first
+
+- **Who:** Shlok
+- **What:** When Log out cannot reach Keycloak, the signed-out session keeps Keycloak's token, and the next "Continue with school login" on that browser ends the old Keycloak session before showing the form. If it still cannot, Keycloak is asked for a password (`prompt=login`).
+- **Why it matters:** after #219 a Log out made while Keycloak was unreachable still left its session alive, so the next student on that computer was signed straight in as the previous one.
+- **Files:** `api/src/controller/auth.controller.ts`, `api/src/config/keycloakLogout.ts`, `api/src/config/passport.ts`, `api/src/models/AuthRequest.ts`, `api/src/types/express.d.ts`, `api/test/keycloakLogout.test.ts`
+- **Touches auth / sockets / schema / deploy?** Auth. Tagging Aarav.
+- **Size:** hours
+- **Status:** in review
+- **Branch:** `shlok/reauth-after-logout`
+- **Linear:** none
+
 ### An API restart no longer strands the resume review
 
 - **Who:** Audrey
