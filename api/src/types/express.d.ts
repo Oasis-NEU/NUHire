@@ -15,5 +15,7 @@ declare module 'express-session' {
     // Keycloak's refresh token from login, so Log out can end the Keycloak
     // session too (config/keycloakLogout.ts). Never sent to the browser.
     keycloakRefreshToken?: string;
+    // Set when Log out could not reach Keycloak; the next login retries it.
+    pendingKeycloakLogout?: string;
   }
 }

@@ -73,8 +73,22 @@ export class AuthController {
     send(`${FRONT_URL}${await postLoginPath(this.groups, dbUser, email, name)}`);
   };
 
-  initiateKeycloakAuth = (req: AuthRequest, res: Response, next: NextFunction): void => {
-    passport.authenticate('keycloak')(req, res, next);
+  initiateKeycloakAuth = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    // The last Log out on this browser could not reach Keycloak, so its session
+    // may still be the last person's. Keycloak is reachable now, or this login
+    // could not work at all, so end it before showing the login form.
+    const pending = req.session?.pendingKeycloakLogout;
+    if (pending && (await endKeycloakSession(pending))) {
+      delete req.session.pendingKeycloakLogout;
+    }
+    // Still not ended: make Keycloak ask for a password rather than sign the
+    // last person straight back in.
+    const options = req.session?.pendingKeycloakLogout ? { prompt: 'login' } : {};
+    passport.authenticate('keycloak', options)(req, res, next);
   };
 
   handleKeycloakCallback = [
@@ -173,11 +187,22 @@ export class AuthController {
     // Read before req.logout, which regenerates the session. Ending the
     // Keycloak session means the next "Continue with school login" on this
     // computer asks for a password instead of signing this person in again.
-    await endKeycloakSession(req.session?.keycloakRefreshToken);
+    const token = req.session?.keycloakRefreshToken;
+    const ended = await endKeycloakSession(token);
 
     req.logout((err) => {
       if (err) {
         next(err);
+        return;
+      }
+
+      if (token && !ended) {
+        // Keycloak's session outlived this Log out. Keep its token in the new,
+        // signed-out session so the next login on this browser can end it.
+        req.session.pendingKeycloakLogout = token;
+        req.session.save(() => {
+          res.status(200).json({ message: 'Logged out successfully' });
+        });
         return;
       }
 
