@@ -51,6 +51,13 @@ RUN npm run build
 # and the adapter, which the generated client in dist/ loads at runtime.
 RUN npm prune --omit=dev
 
+# The commit this image was built from, for GET /version. Declared after the
+# build so a new commit still reuses every cached layer above. Coolify passes it
+# when "Include Source Commit in Build" is on; without it, /version answers
+# "commit": null.
+ARG SOURCE_COMMIT
+ENV SOURCE_COMMIT=$SOURCE_COMMIT
+
 # Expose backend port
 EXPOSE 5001
 

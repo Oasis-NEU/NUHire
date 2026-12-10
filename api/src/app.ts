@@ -10,6 +10,7 @@ import { Pool } from 'mysql2';
 import { PrismaDb } from './config/database';
 import { Screens } from './config/screeningQueue';
 import { requireAdmin } from './middleware/auth.middleware';
+import { appVersion } from './config/version';
 
 import authRoutes from './routes/auth.routes';
 import userRoutes from './routes/user.routes';
@@ -156,6 +157,10 @@ export class App {
 
     this.app.get('/health', (req, res) => {
       res.json({ status: 'ok', port: process.env.BACKEND_PORT });
+    });
+
+    this.app.get('/version', (req, res) => {
+      res.json(appVersion());
     });
 
     // Admin only: this exposes the full route map and call volumes.
