@@ -30,6 +30,9 @@ services:
     build:
       context: .
       dockerfile: api/dockerfile
+      # The deployed commit, from Coolify, for GET /version (see api/dockerfile).
+      args:
+        - SOURCE_COMMIT
     container_name: api_container
     # on-failure:5 meant the fifth crash in a class ended the class.
     restart: unless-stopped
