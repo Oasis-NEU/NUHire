@@ -1,3 +1,4 @@
+import { APP_VERSION } from '@/lib/appVersion';
 import NuhireLogoText from './NuhireLogoText';
 
 // Kept short on purpose: credit, source, community. Add a link here rather
@@ -21,22 +22,25 @@ export default function LandingFooter() {
           </p>
         </div>
 
-        <nav aria-label="Footer">
-          <ul className="flex flex-col gap-2 text-base leading-[normal] sm:flex-row sm:gap-6">
-            {footerLinks.map((link) => (
-              <li key={link.href}>
-                <a
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gray-900 underline-offset-4 hover:text-red-600 hover:underline"
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="flex flex-col gap-2 text-base leading-[normal] sm:flex-row sm:gap-6">
+          <nav aria-label="Footer">
+            <ul className="flex flex-col gap-2 sm:flex-row sm:gap-6">
+              {footerLinks.map((link) => (
+                <li key={link.href}>
+                  <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-gray-900 underline-offset-4 hover:text-red-600 hover:underline"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <p className="text-gray-500">v{APP_VERSION}</p>
+        </div>
       </div>
     </footer>
   );
