@@ -10,5 +10,6 @@ export interface AuthRequest extends Request {
     passport?: { user?: number | string };
     isModerator?: boolean;
     keycloakRefreshToken?: string;
+    pendingKeycloakLogout?: string;
   };
 }

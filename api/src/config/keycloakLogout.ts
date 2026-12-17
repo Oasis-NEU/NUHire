@@ -38,3 +38,12 @@ export async function endKeycloakSession(refreshToken: string | undefined): Prom
     return false;
   }
 }
+
+interface AuthorizeOptions {
+  prompt?: string;
+}
+
+// passport-oauth2 sends only the authorize parameters a strategy adds, and the
+// Keycloak strategy adds none, so without this `prompt` would be dropped.
+export const promptParams = (options: AuthorizeOptions): { prompt?: string } =>
+  options.prompt ? { prompt: options.prompt } : {};

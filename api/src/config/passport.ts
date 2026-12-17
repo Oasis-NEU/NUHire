@@ -3,7 +3,10 @@
 import passport from 'passport';
 import { KeycloakProfile, User, nameFromProfile } from '../models/User';
 import { UsersRepository } from '../repository/users.repository';
+import { promptParams } from './keycloakLogout';
 const KeycloakStrategy = require('passport-keycloak-oauth2-oidc').Strategy;
+// Lets the login after a Log out ask Keycloak for a password (keycloakLogout.ts).
+KeycloakStrategy.prototype.authorizationParams = promptParams;
 
 export function configurePassport(users: UsersRepository): void {
   const keycloak_url = process.env.KEYCLOAK_URL!;
